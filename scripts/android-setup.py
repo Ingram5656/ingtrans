@@ -117,11 +117,15 @@ if gradle.exists():
     if "ingtrans-signing" in g:
         print("✓ 签名：已经接好")
     elif "buildTypes {" in g and 'getByName("release") {' in g:
+        # 在 android { } 里写 java.util.xxx 会被当成 Gradle 的 java 扩展，所以在文件开头 import
+        for imp in ("import java.util.Properties", "import java.io.FileInputStream"):
+            if imp not in g:
+                g = imp + "\n" + g
         block = (
             "    // ingtrans-signing：有 keystore.properties 就用它签发布版\n"
             '    val ingtransKeystore = rootProject.file("keystore.properties")\n'
             "    if (ingtransKeystore.exists()) {\n"
-            "        val props = java.util.Properties().apply { load(java.io.FileInputStream(ingtransKeystore)) }\n"
+            "        val props = Properties().apply { load(FileInputStream(ingtransKeystore)) }\n"
             "        signingConfigs {\n"
             '            create("release") {\n'
             '                keyAlias = props["keyAlias"] as String\n'
