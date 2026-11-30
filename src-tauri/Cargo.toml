@@ -1,0 +1,30 @@
+[package]
+name = "ingtrans"
+version = "0.1.1"
+description = "ingtrans：液态玻璃风格的手机听课翻译"
+authors = ["Ingram"]
+edition = "2021"
+
+[lib]
+name = "ingtrans_lib"
+# 手机上要编成静态库 / 动态库，电脑上调试用 rlib
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# 调系统录音器（AVAudioRecorder）用
+objc2 = "0.6"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

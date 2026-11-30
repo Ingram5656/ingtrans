@@ -1,0 +1,22 @@
+node_modules
+dist
+*.log
+.DS_Store
+
+src-tauri/target
+# tauri ios init / tauri android init 生成的工程里，构建产物不进仓库
+src-tauri/gen/apple/build
+src-tauri/gen/android/app/build
+src-tauri/gen/android/.gradle
+src-tauri/gen/android/local.properties
+src-tauri/gen/schemas
+# 安卓工程每次由 `tauri android init` + scripts/android-setup.py 生成，不进仓库
+src-tauri/gen/android
+# 签名文件和密码千万不要传到网上
+*.jks
+*.keystore
+keystore.properties
+# 打包出来的东西
+*.ipa
+*.apk
+ingtrans-*.zip

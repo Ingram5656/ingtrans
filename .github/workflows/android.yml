@@ -1,0 +1,105 @@
+# 让 GitHub 打安卓安装包（APK）。
+#
+# 什么时候会打：
+# - 在 GitHub 网页的 Actions → “安卓安装包” → Run workflow 手动点一下
+# - 推一个 v 开头的标签（比如 v0.1.1）：打完还会自动发一个 Release，APK 挂在里面，朋友直接下载
+#
+# 签名：在仓库 Settings → Secrets and variables → Actions 里加两个密钥
+#   ANDROID_KEYSTORE_BASE64   签名文件 ingtrans-release.jks 转成的 base64（README 里有命令）
+#   ANDROID_KEYSTORE_PASSWORD 签名文件的密码
+# 没加的话也能打，但打出来的包没签名，手机装不上。
+
+name: 安卓安装包
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 装 NDK
+        run: |
+          sdkmanager --install "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      # 只打 64 位 ARM（近几年的安卓手机和平板都是），打包快一半，安装包也小
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 生成安卓工程并打补丁
+        run: |
+          pnpm tauri android init --ci
+          pnpm tauri icon app-icon.png
+          python3 scripts/android-setup.py
+
+      - name: 接上签名
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::没有设置签名密钥，打出来的 APK 没签名，手机装不上"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ingtrans-release.jks"
+          {
+            echo "password=$KEYSTORE_PASSWORD"
+            echo "keyAlias=ingtrans"
+            echo "storeFile=$RUNNER_TEMP/ingtrans-release.jks"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: 打包
+        run: pnpm tauri android build --apk --target aarch64 --ci
+
+      - name: 改个好认的文件名
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          mkdir -p out
+          cp "$APK" "out/ingtrans-$VERSION.apk"
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ingtrans-apk
+          path: out/*.apk
+
+      - name: 发 Release（只在推标签时）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          body: 安卓安装包。下载 APK 后在手机上点开安装。更新内容见 CHANGELOG.md。
