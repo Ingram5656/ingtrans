@@ -2,7 +2,8 @@
 #
 # 什么时候会打：
 # - 在 GitHub 网页的 Actions → “安卓安装包” → Run workflow 手动点一下
-# - 推一个 v 开头的标签（比如 v0.1.1）：打完还会自动发一个 Release，APK 挂在里面，朋友直接下载
+# - 推一个 v 开头的标签（比如 v0.1.1），或者在网页上发布一个 Release：
+#   打完会把 APK 挂到这个 Release 上，朋友直接下载
 #
 # 签名：在仓库 Settings → Secrets and variables → Actions 里加两个密钥
 #   ANDROID_KEYSTORE_BASE64   签名文件 ingtrans-release.jks 转成的 base64（README 里有命令）
@@ -15,6 +16,9 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+  # 在网页上发布 Release（标签以 v 开头）时也打包，并把 APK 挂到这个 Release 上
+  release:
+    types: [published]
 
 permissions:
   contents: write
